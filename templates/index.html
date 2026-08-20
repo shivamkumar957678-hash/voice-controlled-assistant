@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#08111f">
+<title>Voice-Controlled Assistant</title>
+<style>
+:root{--bg:#08111f;--panel:#0f1c2e;--panel2:#162942;--text:#e8f3ff;--muted:#91a7bd;--accent:#38bdf8;--green:#22c55e}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(circle at top,#122742 0,#08111f 48%);color:var(--text);font-family:Inter,Segoe UI,Arial,sans-serif;min-height:100vh}
+.wrap{max-width:1100px;margin:auto;padding:28px 18px}
+header h1{margin:0;font-size:clamp(26px,5vw,42px);letter-spacing:.5px}
+header p{color:var(--muted);margin:8px 0 22px}
+.grid{display:grid;grid-template-columns:1fr 310px;gap:16px}
+.card{background:rgba(15,28,46,.96);border:1px solid #203651;border-radius:18px;box-shadow:0 18px 50px #0005}
+.console{padding:18px}
+.chat{height:430px;overflow:auto;background:#0b1626;border-radius:14px;padding:16px;scroll-behavior:smooth}
+.msg{margin:0 0 14px;line-height:1.5}
+.msg b{color:var(--accent)}
+.system b{color:var(--green)}
+.inputrow{display:flex;gap:8px;margin-top:12px}
+input{flex:1;background:var(--panel2);border:1px solid #29445f;color:var(--text);border-radius:10px;padding:13px;font-size:15px;outline:none}
+button{border:0;border-radius:10px;padding:12px 15px;font-weight:700;cursor:pointer}
+.speak{background:var(--accent);color:#06111a;min-width:118px}
+.send,.clear,.quick button{background:var(--panel2);color:var(--text)}
+.speak.listening{background:#22c55e}
+.side{padding:18px}
+.side h2{font-size:18px;margin:0 0 12px}
+.quick{display:grid;gap:8px}
+.quick button{text-align:left}
+.quick button:hover,.send:hover,.clear:hover{background:#203a58}
+.tip{margin-top:16px;color:var(--muted);font-size:13px;line-height:1.5}
+.status{color:var(--green);font-size:13px;margin-top:14px}
+@media(max-width:820px){.grid{grid-template-columns:1fr}.chat{height:52vh}.side{order:2}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+<h1>VOICE-CONTROLLED ASSISTANT</h1>
+<p>Web Edition • Voice Recognition • Text-to-Speech • Web Automation</p>
+</header>
+<div class="grid">
+<section class="card console">
+<div id="chat" class="chat"></div>
+<div class="inputrow">
+<input id="command" placeholder="Type a command or tap Speak..." autocomplete="off">
+<button id="send" class="send">SEND</button>
+<button id="speak" class="speak">🎤 SPEAK</button>
+</div>
+<div id="status" class="status">READY • Tap Speak and allow microphone access</div>
+</section>
+<aside class="card side">
+<h2>Quick Commands</h2>
+<div class="quick">
+<button data-cmd="time">🕐 Current Time</button>
+<button data-cmd="date">📅 Today's Date</button>
+<button data-cmd="google">🔎 Google</button>
+<button data-cmd="youtube">▶ YouTube</button>
+<button data-cmd="linkedin">💼 LinkedIn</button>
+<button data-cmd="github">🐙 GitHub</button>
+<button data-cmd="weather">🌤 Weather</button>
+<button data-cmd="search Python programming">🔍 Search Python</button>
+<button data-cmd="calculator">🧮 Calculator</button>
+</div>
+<p class="tip">Voice commands work in modern Chrome/Edge browsers. Allow microphone permission when asked.</p>
+</aside>
+</div>
+</div>
+<script>
+const chat=document.getElementById("chat"), input=document.getElementById("command"), speak=document.getElementById("speak"), status=document.getElementById("status");
+function log(who,text,cls=""){const d=document.createElement("div");d.className="msg "+cls;d.innerHTML=`<b>${who}:</b> ${escapeHtml(text)}`;chat.appendChild(d);chat.scrollTop=chat.scrollHeight}
+function escapeHtml(s){return s.replace(/[&<>"']/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#039;"}[m]))}
+function say(text){if("speechSynthesis" in window){speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.rate=1;u.pitch=1;speechSynthesis.speak(u)}}
+async function run(cmd){cmd=cmd.trim();if(!cmd)return;input.value="";log("You",cmd);status.textContent="PROCESSING • Please wait";try{const r=await fetch("/api/command",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({command:cmd})});const d=await r.json();log("Assistant",d.reply);say(d.reply);if(d.action){setTimeout(()=>window.open(d.action,"_blank"),500)}status.textContent="READY • Tap Speak for another command"}catch(e){log("System","Could not connect to the assistant server.");status.textContent="ERROR • Server unavailable"}}
+document.getElementById("send").onclick=()=>run(input.value);
+input.addEventListener("keydown",e=>{if(e.key==="Enter")run(input.value)});
+document.querySelectorAll(".quick button").forEach(b=>b.onclick=()=>run(b.dataset.cmd));
+
+let recognition;
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+if(SR){
+ recognition=new SR(); recognition.lang="en-IN"; recognition.interimResults=false; recognition.continuous=false;
+ recognition.onstart=()=>{speak.classList.add("listening");speak.textContent="🎧 LISTENING...";status.textContent="LISTENING • Speak now"};
+ recognition.onend=()=>{speak.classList.remove("listening");speak.textContent="🎤 SPEAK"};
+ recognition.onerror=e=>{speak.classList.remove("listening");speak.textContent="🎤 SPEAK";status.textContent="Microphone error • "+e.error};
+ recognition.onresult=e=>run(e.results[0][0].transcript);
+ speak.onclick=()=>{try{recognition.start()}catch(e){}};
+}else{
+ speak.onclick=()=>{status.textContent="Your browser does not support voice recognition. Use Chrome or Edge."};
+}
+log("Assistant","Welcome! Tap Speak and say “Open LinkedIn”, “Open YouTube”, “What is the time?”, or “Search Python programming”.");
+</script>
+</body>
+</html>

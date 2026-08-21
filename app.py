@@ -1,63 +1,20 @@
-
-from flask import Flask, render_template, request, jsonify
-import datetime
+from flask import Flask,render_template,jsonify,request
 import urllib.parse
-
-app = Flask(__name__)
-
+app=Flask(__name__)
+sites={"linkedin":"https://www.linkedin.com/","youtube":"https://www.youtube.com/","google":"https://www.google.com/","github":"https://github.com/","instagram":"https://www.instagram.com/","facebook":"https://www.facebook.com/","weather":"https://www.google.com/search?q=weather+today"}
 @app.get("/")
-def home():
-    return render_template("index.html")
-
+def home(): return render_template("index.html")
 @app.post("/api/command")
 def command():
-    data = request.get_json(silent=True) or {}
-    text = (data.get("command") or "").strip()
-    lower = text.lower()
-
-    if not lower:
-        return jsonify({"reply": "Please say or type a command.", "action": None})
-
-    if any(x in lower for x in ["hello", "hi", "hey"]):
-        return jsonify({"reply": "Hello! I am your Voice-Controlled Assistant. How can I help you?", "action": None})
-
-    if "time" in lower:
-        return jsonify({"reply": "The current time is " + datetime.datetime.now().strftime("%I:%M %p"), "action": None})
-
-    if "date" in lower or "today" in lower:
-        return jsonify({"reply": "Today is " + datetime.datetime.now().strftime("%d %B %Y"), "action": None})
-
-    if "linkedin" in lower:
-        return jsonify({"reply": "Opening LinkedIn.", "action": "https://www.linkedin.com"})
-
-    if "github" in lower:
-        return jsonify({"reply": "Opening GitHub.", "action": "https://github.com"})
-
-    if "youtube" in lower:
-        return jsonify({"reply": "Opening YouTube.", "action": "https://www.youtube.com"})
-
-    if "google" in lower:
-        return jsonify({"reply": "Opening Google.", "action": "https://www.google.com"})
-
-    if "weather" in lower:
-        return jsonify({"reply": "Opening today's weather.", "action": "https://www.google.com/search?q=weather+today"})
-
-    if lower.startswith("search "):
-        query = text[7:].strip()
-        if query:
-            url = "https://www.google.com/search?q=" + urllib.parse.quote_plus(query)
-            return jsonify({"reply": f"Searching for {query}.", "action": url})
-
-    if "calculator" in lower:
-        return jsonify({"reply": "On a phone or tablet, you can use your device calculator. On a computer, the browser calculator can be used.", "action": "https://www.google.com/search?q=calculator"})
-
-    if any(x in lower for x in ["exit", "quit", "goodbye", "stop"]):
-        return jsonify({"reply": "Goodbye! Have a great day.", "action": None})
-
-    return jsonify({
-        "reply": "I can open Google, YouTube, LinkedIn, GitHub, weather, calculator, tell the time/date, or search the web.",
-        "action": None
-    })
-
-if __name__ == "__main__":
-    app.run(host="0.0.0.0", port=5000, debug=False)
+    t=(request.get_json(silent=True) or {}).get("command","").strip(); l=t.lower()
+    if not t:return jsonify(reply="Please say or type a command.",action=None)
+    for n,u in sites.items():
+        if n in l:return jsonify(reply=f"Opening {n.title()}.",action=u)
+    if l.startswith("search "):
+        q=t[7:].strip(); return jsonify(reply=f"Searching for {q}.",action="https://www.google.com/search?q="+urllib.parse.quote_plus(q))
+    if "calculator" in l:return jsonify(reply="Opening calculator.",action="https://www.google.com/search?q=calculator")
+    if "call " in l:return jsonify(reply="I can call a saved contact or a phone number using your device dialer.",action=None,client_action="call")
+    if "time" in l:return jsonify(reply="I will use your device local time.",action=None,client_action="time")
+    if "date" in l or "today" in l:return jsonify(reply="I will use your device local date.",action=None,client_action="date")
+    return jsonify(reply="Try Google, YouTube, LinkedIn, Instagram, Facebook, GitHub, weather, time, date, search, or call.",action=None)
+if __name__=="__main__": app.run(host="0.0.0.0",port=5000)
